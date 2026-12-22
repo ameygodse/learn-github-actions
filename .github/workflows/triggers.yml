@@ -28,4 +28,5 @@ jobs:
 
       - name: Show manual input
         if: github.event_name == 'workflow_dispatch'
-        run: echo "You chose to deploy to: ${{ inputs.environment }}"
+        run: |
+          echo "You chose to deploy to: ${{ inputs.environment }}"
