@@ -10,7 +10,7 @@ jobs:                          # List of jobs
         uses: actions/checkout@v4     # ACTION: copies your repo onto the runner
 
       - name: Say hello
-        run: echo "Hello, GitHub Actions!"   # RUN: a shell command
+        run: echo "Hello Amey, this is GitHub Actions!"   # RUN: a shell command
 
       - name: List the files
         run: ls -la
