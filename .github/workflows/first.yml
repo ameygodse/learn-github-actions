@@ -1,0 +1,16 @@
+name: My First Workflow        # Name shown in the Actions tab
+
+on: push                       # EVENT: run whenever code is pushed
+
+jobs:                          # List of jobs
+  say-hello:                   # Job ID (you pick the name)
+    runs-on: ubuntu-latest     # RUNNER: a fresh Linux machine from GitHub
+    steps:                     # Steps run top to bottom
+      - name: Get my code
+        uses: actions/checkout@v4     # ACTION: copies your repo onto the runner
+
+      - name: Say hello
+        run: echo "Hello, GitHub Actions!"   # RUN: a shell command
+
+      - name: List the files
+        run: ls -la
