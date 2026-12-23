@@ -22,7 +22,14 @@ jobs:
         with:
           python-version: '3.12'
       - name: Run tests
-        run: python -m unittest -v
+        shell: bash
+        run: python -m unittest -v 2>&1 | tee test-report.txt
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: test-report.txt
 
   build:
     needs: [lint, test]
@@ -35,12 +42,27 @@ jobs:
           cp app.py dist/
           echo "Built from commit ${{ github.sha }}" > dist/version.txt
           ls -la dist
+      - name: Upload build output
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-package
+          path: dist/
+          retention-days: 5
+          if-no-files-found: error
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Download build output
+        uses: actions/download-artifact@v8
+        with:
+          name: app-package
+          path: dist
       - name: Deploy (simulated)
         run: |
+          echo "Files received from the build job:"
+          ls -la dist
+          cat dist/version.txt
           echo "Deploying commit ${{ github.sha }} to production..."
