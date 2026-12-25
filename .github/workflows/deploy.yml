@@ -1,0 +1,71 @@
+name: Deploy Pipeline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - name: Work out the version
+        id: ver
+        run: echo "version=1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+  deploy-staging:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.APP_URL }}
+    steps:
+      - name: Deploy to staging
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          APP_URL: ${{ vars.APP_URL }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          echo "Deploying $VERSION to staging"
+          echo "App URL: $APP_URL"
+          echo "Password: $DB_PASSWORD"
+          echo "Password length: ${#DB_PASSWORD}"
+
+  deploy-production:
+    needs: [build, deploy-staging]
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Deploy to production
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          APP_URL: ${{ vars.APP_URL }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          echo "Deploying $VERSION to production"
+          echo "App URL: $APP_URL"
+          echo "Password: $DB_PASSWORD"
+          echo "Password length: ${#DB_PASSWORD}"
+
+      - name: Show the OIDC identity a cloud would check
+        run: |
+          RESPONSE=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com")
+          TOKEN=$(echo "$RESPONSE" | jq -r '.value')
+          echo "::add-mask::$TOKEN"
+          echo "$TOKEN" | cut -d '.' -f2 | python3 -c 'import sys,base64,json; p=sys.stdin.read().strip(); p+="="*(-len(p)%4); print(json.dumps(json.loads(base64.urlsafe_b64decode(p)), indent=2))'
