@@ -1,0 +1,91 @@
+name: Conditions and Outputs
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Where to deploy'
+        type: choice
+        options: [dev, staging, prod]
+        default: dev
+      break_tests:
+        description: 'Make the test job fail?'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/conditions.yml'
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      target: ${{ steps.target.outputs.target }}
+    steps:
+      - name: Work out the version
+        id: ver
+        run: |
+          echo "version=1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Work out the target environment
+        id: target
+        env:
+          CHOSEN: ${{ inputs.environment || 'dev' }}
+        run: |
+          echo "target=$CHOSEN" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run tests
+        env:
+          BREAK: ${{ inputs.break_tests }}
+        run: |
+          echo "Testing version ${{ needs.prepare.outputs.version }}"
+          if [ "$BREAK" = "true" ]; then
+            echo "Tests failed!"
+            exit 1
+          fi
+          echo "All tests passed"
+
+      - name: Only on failure
+        if: failure()
+        run: |
+          echo "A step above failed, collecting debug info..."
+
+      - name: Runs unless cancelled
+        if: ${{ !cancelled() }}
+        run: |
+          echo "Cleaning up test resources"
+
+  deploy:
+    needs: [prepare, test]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy
+        run: |
+          echo "Deploying ${{ needs.prepare.outputs.version }} to ${{ needs.prepare.outputs.target }}"
+
+      - name: Production warning
+        if: needs.prepare.outputs.target == 'prod'
+        run: |
+          echo "Production deploy! In Lesson 9 this will need a manual approval."
+
+  notify:
+    needs: [test, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report results
+        run: |
+          echo "test result:   ${{ needs.test.result }}"
+          echo "deploy result: ${{ needs.deploy.result }}"
+
+      - name: Alert on failure
+        if: needs.test.result == 'failure' || needs.deploy.result == 'failure'
+        run: |
+          echo "ALERT - a real pipeline would send a Slack or Teams message here"
