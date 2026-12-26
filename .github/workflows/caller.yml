@@ -34,4 +34,5 @@ jobs:
       - name: Read the reusable workflow's output
         env:
           TESTED: ${{ needs.ci.outputs.tested-version }}
-        run: echo "Output from the reusable workflow: Python $TESTED"
+        run: |
+          echo "Output from the reusable workflow: Python $TESTED"
