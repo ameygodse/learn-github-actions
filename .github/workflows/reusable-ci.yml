@@ -1,0 +1,42 @@
+name: Reusable CI
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        description: Python version to test with
+        type: string
+        default: '3.12'
+    secrets:
+      api_key:
+        description: An API key the tests could use
+        required: false
+    outputs:
+      tested-version:
+        description: Python version the tests ran on
+        value: ${{ jobs.test.outputs.tested-version }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    outputs:
+      tested-version: ${{ steps.tests.outputs.python-version-used }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run tests (composite action)
+        id: tests
+        uses: ./.github/actions/python-test
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: What does the called workflow see?
+        env:
+          API_KEY: ${{ secrets.api_key }}
+          EVENT: ${{ github.event_name }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          echo "Event:          $EVENT"
+          echo "Workflow ref:   $WORKFLOW_REF"
+          echo "API key length: ${#API_KEY}"
+          echo "CALLER_VAR:     '${CALLER_VAR}'"
