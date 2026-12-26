@@ -1,0 +1,37 @@
+name: Caller (reusable demo)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/caller.yml'
+      - '.github/workflows/reusable-ci.yml'
+      - '.github/actions/**'
+
+env:
+  CALLER_VAR: hello-from-caller
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    strategy:
+      matrix:
+        python: ['3.11', '3.12', '3.13']
+    uses: ./.github/workflows/reusable-ci.yml
+    with:
+      python-version: ${{ matrix.python }}
+    secrets:
+      api_key: ${{ secrets.MY_API_KEY }}
+
+  report:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read the reusable workflow's output
+        env:
+          TESTED: ${{ needs.ci.outputs.tested-version }}
+        run: echo "Output from the reusable workflow: Python $TESTED"
